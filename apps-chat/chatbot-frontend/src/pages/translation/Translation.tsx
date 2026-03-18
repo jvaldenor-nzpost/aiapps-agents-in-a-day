@@ -20,8 +20,16 @@ const Page = () => {
     }
 
     async function translationApi(text: string): Promise<string> {
-        // todo
-        return "";
+        const endpoint = "https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&to=en";
+        const headers = {
+            "Ocp-Apim-Subscription-Key": "adfa2a6b11884e499f369a8f44f58b29",
+            "Ocp-Apim-Subscription-Region": "eastus",
+            "Content-Type": "application/json",
+        };
+        const body = JSON.stringify([{ Text: text }]);
+        const response = await fetch(endpoint, { method: "POST", headers, body });
+        const data = await response.json();
+        return data[0].translations[0].text;
     }
 
     const updateText = (e: React.ChangeEvent<HTMLInputElement>) => {

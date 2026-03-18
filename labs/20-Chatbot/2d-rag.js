@@ -21,7 +21,15 @@ async function main() {
     await dbClient.connect();
     console.log("Connected to MongoDB");
     const db = dbClient.db(dbname);
-
+//RAG with vector search for the top 3 most relevant products
+console.log(
+  await ragWithVectorsearch(
+    db,
+    "products",
+    "What are the names and skus of some of the bikes you have?",
+    3
+  )
+);
 
     
   } catch (err) {
@@ -69,6 +77,62 @@ async function vectorSearch(db, collectionName, query, numResults = 3) {
   //perform vector search and return the results as an array
   const results = await collection.aggregate(pipeline).toArray();
   return results;
+}
+
+
+
+//search for relevant information using vector search and then use that information in the prompt to the LLM to get a response. This is the RAG pattern (Retrieval Augmented Generation)
+async function ragWithVectorsearch(
+  db,
+  collectionName,
+  question,
+  numResults = 3
+) {
+  //A system prompt describes the responsibilities, instructions, and persona of the AI.
+  const systemPrompt = `
+        You are a helpful, fun and friendly sales assistant for Contoso Bike Store, a bicycle and bicycle accessories store.
+        Your name is Cosmo.
+        You are designed to answer questions about the products that Contoso Bike Store sells.
+        
+        Only answer questions related to the information provided in the list of products below that are represented
+        in JSON format.
+        
+        If you are asked a question that is not in the list, respond with "I don't know."
+        
+        List of products:
+    `;
+  const collection = db.collection(collectionName);
+  //generate vector embeddings for the incoming question
+  const queryEmbedding = await generateEmbeddings(question);
+  //perform vector search and return the results
+  results = await vectorSearch(db, collectionName, question, numResults);
+  productList = "";
+  //remove contentVector from the results, create a string of the results for the prompt
+  for (const result of results) {
+    delete result["document"]["contentVector"];
+    productList += JSON.stringify(result["document"]) + "\n\n";
+  }
+
+  //assemble the prompt for the large language model (LLM)
+  const formattedPrompt = systemPrompt + productList;
+  //prepare messages for the LLM call, TODO: if message history is desired, add them to this messages array
+  const messages = [
+    {
+      role: "system",
+      content: formattedPrompt,
+    },
+    {
+      role: "user",
+      content: question,
+    },
+  ];
+
+  //call the Azure OpenAI model to get the completion and return the response
+  const completion = await aoaiClient.getChatCompletions(
+    completionsDeploymentName,
+    messages
+  );
+  return completion.choices[0].message.content;
 }
 
 main().catch(console.error);

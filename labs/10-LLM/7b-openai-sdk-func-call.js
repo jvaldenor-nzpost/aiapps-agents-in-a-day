@@ -1,8 +1,12 @@
 const { OpenAIClient, AzureKeyCredential } = require("@azure/openai");
+const fs = require("fs");
+const path = require("path");
+
+const systemContent = fs.readFileSync(path.join(__dirname, "system-content.txt"), "utf-8");
 
 const client = new OpenAIClient(
-    "https://<AZURE_OPENAI_API_INSTANCE_NAME>.openai.azure.com/",
-    new AzureKeyCredential("<AZURE_OPENAI_API_KEY>")
+    "https://aiaaa-s2-openai.openai.azure.com/",
+    new AzureKeyCredential("8d91f222533647a488602ebc75e7a180")
 );
 
 const searchBikeStore = {
@@ -42,14 +46,19 @@ const options = {
 const chatResponse = client.getChatCompletions("gpt-4o", [
     {
         role: "system",
-        content:
-            "You are a helpful, fun and friendly sales assistant for Contoso Bike Store, a bicycle and bicycle accessories store.",
+        content: systemContent,
     },
+    {
+    role: "assistant",
+    content:
+      "Yes, we do sell bicycles. What kind of bicycle are you looking for?",
+  },
     {
         role: "user",
         content:
-            "I'm looking for a bike in Seattle store. Can you help me find a bike from Trek company and model Domane SLR 9?",
-    },
+           // "I'm looking for a bike in Seattle store. Can you help me find a bike from Trek company and model Domane SLR 9?",
+            "whats the best bike?"
+        },
 ], options);
 
 
